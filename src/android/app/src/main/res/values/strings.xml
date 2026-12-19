@@ -912,6 +912,7 @@
     <string name="blank">Blank</string>
     <string name="still_image">Still Image</string>
     <string name="device_camera">Device Camera</string>
+    <string name="usb_camera">USB Camera (UVC)</string>
 
     <!-- Camera device names -->
     <string name="any_front_camera">Any Front Camera</string>

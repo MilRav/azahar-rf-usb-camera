@@ -12,6 +12,7 @@
 #include "jni/applets/mii_selector.h"
 #include "jni/applets/swkbd.h"
 #include "jni/camera/still_image_camera.h"
+#include "jni/camera/usb_camera.h"
 #include "jni/id_cache.h"
 #include "multiplayer.h"
 
@@ -274,6 +275,7 @@ jint JNI_OnLoad(JavaVM* vm, void* reserved) {
     MiiSelector::InitJNI(env);
     SoftwareKeyboard::InitJNI(env);
     Camera::StillImage::InitJNI(env);
+    Camera::USB::InitJNI(env);
     AndroidUtils::InitJNI(env, s_native_library_class);
 
     return JNI_VERSION;
@@ -304,6 +306,7 @@ void JNI_OnUnload(JavaVM* vm, void* reserved) {
     MiiSelector::CleanupJNI(env);
     SoftwareKeyboard::CleanupJNI(env);
     Camera::StillImage::CleanupJNI(env);
+    Camera::USB::CleanupJNI(env);
     AndroidUtils::CleanupJNI();
 }
 

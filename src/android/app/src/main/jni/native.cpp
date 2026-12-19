@@ -57,6 +57,7 @@
 #include "jni/applets/swkbd.h"
 #include "jni/camera/ndk_camera.h"
 #include "jni/camera/still_image_camera.h"
+#include "jni/camera/usb_camera.h"
 #include "jni/config.h"
 #include "jni/driver_probe.h"
 #include "network/announce_multiplayer_session.h"
@@ -364,6 +365,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
     }
 
     Camera::RegisterFactory("image", std::make_unique<Camera::StillImage::Factory>());
+    Camera::RegisterFactory("usb", std::make_unique<Camera::USB::Factory>());
 
     auto ndk_factory = std::make_unique<Camera::NDK::Factory>();
     g_ndk_factory = ndk_factory.get();

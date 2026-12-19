@@ -60,6 +60,8 @@ android {
         jniLibs.keepDebugSymbols += "**/libvulkan*.so"
         // The runner of native code execution is a 32-bit program, not a library of this ABI
         jniLibs.keepDebugSymbols += "**/libnce_runner.so"
+        // (in case a library brings its own copy)
+        jniLibs.pickFirsts += "**/libc++_shared.so"
     }
 
     buildFeatures {
@@ -324,6 +326,8 @@ dependencies {
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.work:work-runtime:2.9.1")
     implementation("com.google.android.material:material:1.9.0")
+    // USB (UVC) webcams, talked to over USB (camera/UsbCameraHelper.kt)
+    implementation("com.herohan:UVCAndroid:1.0.13")
     implementation("info.debatty:java-string-similarity:2.0.0")
     implementation("io.coil-kt:coil:2.7.0")
     implementation("org.ini4j:ini4j:0.5.4")

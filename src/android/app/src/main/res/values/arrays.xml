@@ -223,12 +223,14 @@
         <item>@string/blank</item>
         <item>@string/still_image</item>
         <item>@string/device_camera</item>
+        <item>@string/usb_camera</item>
     </string-array>
 
     <string-array name="cameraImageSourceValues">
         <item>blank</item>
         <item>image</item>
         <item>ndk</item>
+        <item>usb</item>
     </string-array>
 
     <string-array name="cameraDeviceNames">

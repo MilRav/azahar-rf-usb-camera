@@ -708,15 +708,12 @@ class SettingsFragmentPresenter(
 
         val haveCameraDevices = supportedCameraIdList.isNotEmpty()
 
+        // All sources stay listed: "Device Camera" is the default (and falls back to a still
+        // image where the system has no camera), and the USB camera needs no system camera.
         val imageSourceNames =
             settingsActivity.resources.getStringArray(R.array.cameraImageSourceNames)
         val imageSourceValues =
             settingsActivity.resources.getStringArray(R.array.cameraImageSourceValues)
-        if (!haveCameraDevices) {
-            // Remove the last entry (ndk / Device Camera)
-            imageSourceNames.copyOfRange(0, imageSourceNames.size - 1)
-            imageSourceValues.copyOfRange(0, imageSourceValues.size - 1)
-        }
 
         sl.apply {
             add(HeaderSetting(R.string.inner_camera))
