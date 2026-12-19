@@ -62,6 +62,8 @@ android {
         jniLibs.keepDebugSymbols += "**/libnce_runner.so"
         // (in case a library brings its own copy)
         jniLibs.pickFirsts += "**/libc++_shared.so"
+        // libyuv's shared library, which nothing loads (externals/CMakeLists.txt)
+        jniLibs.excludes += "**/libyuv_unused.so"
     }
 
     buildFeatures {

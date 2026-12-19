@@ -18,11 +18,11 @@ import com.serenegiant.usb.Size
 import com.serenegiant.usb.USBMonitor
 import com.serenegiant.usb.UVCCamera
 import com.serenegiant.usb.UVCParam
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.citra.citra_emu.CitraApplication
 import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.utils.Log
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * A USB (UVC) webcam, talked to directly over USB, for devices whose system does not list USB
@@ -38,17 +38,17 @@ import java.nio.ByteOrder
 object UsbCameraHelper {
     private enum class State { CLOSED, OPENING, OPEN }
 
-    /// How long a capture waits for the webcam to open, the permission dialog included
+    // How long a capture waits for the webcam to open, the permission dialog included
     private const val OPEN_TIMEOUT_MS = 60_000L
 
-    /// How long the webcam stays open after its last user stops
+    // How long the webcam stays open after its last user stops
     private const val CLOSE_DELAY_MS = 3_000L
 
     private val lock = Object()
     private var state = State.CLOSED
     private var users = 0
 
-    /// The newest frame: width and height (little-endian ints), then RGBA pixels, tightly packed
+    // The newest frame: width and height (little-endian ints), then RGBA pixels, tightly packed
     private var latestFrame: ByteArray? = null
 
     // Everything below is only touched on the camera thread
@@ -175,7 +175,7 @@ object UsbCameraHelper {
         }
     }
 
-    /// Whether a USB device is a webcam: one with a video interface
+    // Whether a USB device is a webcam: one with a video interface
     private fun isUvcDevice(device: UsbDevice): Boolean {
         if (device.deviceClass == UsbConstants.USB_CLASS_VIDEO) {
             return true
@@ -230,16 +230,21 @@ object UsbCameraHelper {
                 finishOpening(false, "Could not open the USB camera: ${e.message}")
             }
         }
-        val usbMonitor = USBMonitor(context, listener, handler)
-        monitor = usbMonitor
-        usbMonitor.register()
-        // Opens the device right away if permission was given before, or asks the user first
-        // (the answer comes to the listener)
-        usbMonitor.requestPermission(device)
+        try {
+            val usbMonitor = USBMonitor(context, listener, handler)
+            monitor = usbMonitor
+            usbMonitor.register()
+            // Opens the device right away if permission was given before, or asks the user
+            // first (the answer comes to the listener)
+            usbMonitor.requestPermission(device)
+        } catch (e: Throwable) {
+            Log.error("[UsbCamera] Could not ask for the USB camera: $e")
+            finishOpening(false, "Could not open the USB camera: ${e.message}")
+        }
     }
 
-    /// The size to ask the webcam for: the smallest one of at least 640x480 (the 3DS's biggest),
-    /// MJPEG first where both kinds have it; or else the biggest it has
+    // The size to ask the webcam for: the smallest one of at least 640x480 (the 3DS's biggest),
+    // MJPEG first where both kinds have it; or else the biggest it has
     private fun pickSize(sizes: List<Size>): Size? {
         val bigEnough = sizes.filter { it.width >= 640 && it.height >= 480 }
         if (bigEnough.isNotEmpty()) {
@@ -285,7 +290,9 @@ object UsbCameraHelper {
             uvcCamera.setPreviewDisplay(imageReader.surface)
             uvcCamera.startPreview()
             finishOpening(true)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // (Throwable: a native library of the UVC library that cannot be loaded throws an
+            // Error, which left alone stops the app)
             Log.error("[UsbCamera] Failed to start: $e")
             finishOpening(false, "Could not start the USB camera: ${e.message}")
         }
@@ -295,7 +302,7 @@ object UsbCameraHelper {
     private fun takeImage(imageReader: ImageReader) {
         val image = try {
             imageReader.acquireLatestImage()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.error("[UsbCamera] Could not read a frame: $e")
             null
         } ?: return
@@ -342,12 +349,12 @@ object UsbCameraHelper {
     private fun releaseCamera() {
         try {
             camera?.stopPreview()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.warning("[UsbCamera] stopPreview: $e")
         }
         try {
             camera?.destroy()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.warning("[UsbCamera] destroy: $e")
         }
         camera = null

@@ -402,6 +402,10 @@ if(ANDROID)
     # libyuv
     add_subdirectory(libyuv EXCLUDE_FROM_ALL)
     target_include_directories(yuv INTERFACE ./libyuv/include)
+    # Only the static library is used, but the Android build makes every shared library there is,
+    # and libyuv's would go into the app as libyuv.so: in place of the USB camera library's own
+    # libyuv.so, which its native code needs (it then fails to load, and the app stops)
+    set_target_properties(yuv_shared PROPERTIES OUTPUT_NAME "yuv_unused")
 endif()
 
 # OpenAL Soft
