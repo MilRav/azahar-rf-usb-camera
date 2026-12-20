@@ -103,6 +103,7 @@ void Module::CompletionEventCallBack(u64 port_id, s64) {
     PortConfig& port = ports[port_id];
     const CameraConfig& camera = cameras[port.camera_id];
     const auto buffer = port.capture_result.get();
+    port.log_receives_done++;
 
     if (port.is_trimming) {
         u32 trim_width;
@@ -176,6 +177,21 @@ void Module::VsyncInterruptEventCallBack(u64 port_id, s64 cycles_late) {
     }
     port.vsync_interrupt_event->Signal();
 
+    port.log_vsyncs++;
+    const s64 now_us = system.CoreTiming().GetGlobalTimeUs().count();
+    if (now_us - port.log_last_report_us >= 10'000'000) {
+        LOG_INFO(Service_CAM,
+                 "Port {}: camera {}, busy {}, receiving {}, pending {}; in {} s: {} vsyncs, {} "
+                 "SetReceiving, {} receives started, {} done, {} IsFinishedReceiving",
+                 port_id, port.camera_id, port.is_busy, port.is_receiving,
+                 port.is_pending_receiving, (now_us - port.log_last_report_us) / 1'000'000,
+                 port.log_vsyncs, port.log_set_receiving, port.log_receives_started,
+                 port.log_receives_done, port.log_finished_queries);
+        port.log_vsyncs = port.log_set_receiving = port.log_receives_started =
+            port.log_receives_done = port.log_finished_queries = 0;
+        port.log_last_report_us = now_us;
+    }
+
     system.CoreTiming().ScheduleEvent(
         msToCycles(LATENCY_BY_FRAME_RATE[static_cast<int>(camera.frame_rate)]) - cycles_late,
         vsync_interrupt_event_callback, port_id);
@@ -184,6 +200,7 @@ void Module::VsyncInterruptEventCallBack(u64 port_id, s64 cycles_late) {
 void Module::StartReceiving(int port_id) {
     PortConfig& port = ports[port_id];
     port.is_receiving = true;
+    port.log_receives_started++;
 
     // launches a capture task asynchronously
     CameraConfig& camera = cameras[port.camera_id];
@@ -289,7 +306,7 @@ void Module::Interface::StartCapture(Kernel::HLERequestContext& ctx) {
         rb.Push(ResultInvalidEnumValue);
     }
 
-    LOG_DEBUG(Service_CAM, "called, port_select={}", port_select.m_val);
+    LOG_INFO(Service_CAM, "StartCapture: port_select={}", port_select.m_val);
 }
 
 void Module::Interface::StopCapture(Kernel::HLERequestContext& ctx) {
@@ -314,7 +331,7 @@ void Module::Interface::StopCapture(Kernel::HLERequestContext& ctx) {
         rb.Push(ResultInvalidEnumValue);
     }
 
-    LOG_DEBUG(Service_CAM, "called, port_select={}", port_select.m_val);
+    LOG_INFO(Service_CAM, "StopCapture: port_select={}", port_select.m_val);
 }
 
 void Module::Interface::IsBusy(Kernel::HLERequestContext& ctx) {
@@ -398,6 +415,7 @@ void Module::Interface::SetReceiving(Kernel::HLERequestContext& ctx) {
     if (port_select.IsSingle()) {
         int port_id = *port_select.begin();
         PortConfig& port = cam->ports[port_id];
+        port.log_set_receiving++;
         cam->CancelReceiving(port_id);
         port.completion_event->Clear();
         port.dest_process = process.get();
@@ -429,6 +447,7 @@ void Module::Interface::IsFinishedReceiving(Kernel::HLERequestContext& ctx) {
     IPC::RequestBuilder rb = rp.MakeBuilder(2, 0);
     if (port_select.IsSingle()) {
         int port = *port_select.begin();
+        cam->ports[port].log_finished_queries++;
         bool is_busy = cam->ports[port].is_receiving || cam->ports[port].is_pending_receiving;
         rb.Push(ResultSuccess);
         rb.Push(!is_busy);
@@ -710,7 +729,7 @@ void Module::Interface::Activate(Kernel::HLERequestContext& ctx) {
         rb.Push(ResultInvalidEnumValue);
     }
 
-    LOG_DEBUG(Service_CAM, "called, camera_select={}", camera_select.m_val);
+    LOG_INFO(Service_CAM, "Activate: camera_select={}", camera_select.m_val);
 }
 
 void Module::Interface::SwitchContext(Kernel::HLERequestContext& ctx) {

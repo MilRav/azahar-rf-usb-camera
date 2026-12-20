@@ -721,6 +721,15 @@ private:
         VAddr dest{0};    // the destination address of the receiving process
         u32 dest_size{0}; // the destination size of the receiving process
 
+        // For the log (not saved in save states): what the game did with this port since the
+        // last report (VsyncInterruptEventCallBack)
+        u32 log_set_receiving{0};
+        u32 log_receives_started{0};
+        u32 log_receives_done{0};
+        u32 log_finished_queries{0};
+        u32 log_vsyncs{0};
+        s64 log_last_report_us{0};
+
         void Clear();
 
     private:
