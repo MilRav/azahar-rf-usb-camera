@@ -40,6 +40,7 @@ public:
 
 private:
     std::vector<u16> BlackFrame() const;
+    std::vector<u16> ReceiveFrameImpl();
 
     Service::CAM::Resolution resolution{};
 
@@ -51,6 +52,14 @@ private:
 
     Service::CAM::OutputFormat format{Service::CAM::OutputFormat::YUV422};
     bool started{}; // Whether this camera holds the webcam open (UsbCameraHelper.start)
+
+    // For the log: which camera this is, and the frames given to the game since the last report
+    int id{};
+    int frames_given{};
+    int frames_black{};
+    int frames_same{};
+    u64 last_report_ms{};
+    u32 last_hash{};
 };
 
 class Factory final : public CameraFactory {

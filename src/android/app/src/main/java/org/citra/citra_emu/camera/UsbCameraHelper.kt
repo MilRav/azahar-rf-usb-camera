@@ -61,8 +61,10 @@ object UsbCameraHelper {
     // stall was told
     private var lastFrameAt = 0L
     private var framesSinceReport = 0
+    private var totalFrames = 0L
     private var lastReportAt = 0L
     private var stallLogged = false
+    private var lastToastAt = 0L
 
     // The newest frame: width and height (little-endian ints), then RGBA pixels, tightly packed
     private var latestFrame: ByteArray? = null
@@ -187,7 +189,7 @@ object UsbCameraHelper {
     fun frame(): ByteArray? {
         synchronized(lock) {
             val now = System.currentTimeMillis()
-            if (latestFrame != null && now - lastFrameAt > STALL_MS && !stallLogged) {
+            if (state == State.OPEN && now - lastFrameAt > STALL_MS && !stallLogged) {
                 stallLogged = true
                 Log.warning(
                     "[UsbCamera] No new frame from the USB camera for ${now - lastFrameAt} ms"
@@ -200,7 +202,12 @@ object UsbCameraHelper {
     private fun finishOpening(success: Boolean, message: String? = null) {
         if (message != null) {
             Log.warning("[UsbCamera] $message")
-            showToast(message)
+            // (a game may try again many times a second: one message is enough)
+            val now = System.currentTimeMillis()
+            if (now - lastToastAt > 10_000L) {
+                lastToastAt = now
+                showToast(message)
+            }
         }
         synchronized(lock) {
             if (state != State.OPENING) {
@@ -340,6 +347,7 @@ object UsbCameraHelper {
                 lastFrameAt = now
                 lastReportAt = now
                 framesSinceReport = 0
+                totalFrames = 0L
                 stallLogged = false
             }
             uvcCamera.startPreview()
@@ -391,7 +399,11 @@ object UsbCameraHelper {
                 }
                 lastFrameAt = now
                 framesSinceReport++
-                if (now - lastReportAt >= 30_000L) {
+                if (framesSinceReport == 1 && totalFrames == 0L) {
+                    Log.info("[UsbCamera] First frame from the USB camera")
+                }
+                totalFrames++
+                if (now - lastReportAt >= 10_000L) {
                     Log.info(
                         "[UsbCamera] $framesSinceReport frames in the last ${(now - lastReportAt) / 1000} s"
                     )

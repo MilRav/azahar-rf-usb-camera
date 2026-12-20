@@ -2,6 +2,8 @@
 // Licensed under GPLv2 or any later version
 // Refer to the misc/licenses/gplv2.txt file included.
 
+#include <atomic>
+#include <chrono>
 #include <cstring>
 #include <libyuv.h>
 #include "common/logging/log.h"
@@ -15,6 +17,14 @@ static jmethodID s_usb_camera_frame;
 
 namespace Camera::USB {
 
+static std::atomic<int> s_next_id{1};
+
+static u64 NowMs() {
+    return static_cast<u64>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now().time_since_epoch())
+                                .count());
+}
+
 void InitJNI(JNIEnv* env) {
     s_usb_camera_helper_class = reinterpret_cast<jclass>(
         env->NewGlobalRef(env->FindClass("org/citra/citra_emu/camera/UsbCameraHelper")));
@@ -27,7 +37,7 @@ void CleanupJNI(JNIEnv* env) {
     env->DeleteGlobalRef(s_usb_camera_helper_class);
 }
 
-Interface::Interface(const Service::CAM::Flip& flip) {
+Interface::Interface(const Service::CAM::Flip& flip) : id{s_next_id++} {
     mirror = base_mirror =
         flip == Service::CAM::Flip::Horizontal || flip == Service::CAM::Flip::Reverse;
     invert = base_invert =
@@ -52,6 +62,10 @@ void Interface::StartCapture() {
     }
     if (!started) {
         LOG_WARNING(Service_CAM, "USB camera could not be started: black frames");
+    } else {
+        LOG_INFO(Service_CAM, "USB camera {}: capture started", id);
+        last_report_ms = NowMs();
+        frames_given = frames_black = frames_same = 0;
     }
 }
 
@@ -60,6 +74,9 @@ void Interface::StopCapture() {
         return;
     }
     started = false;
+    LOG_INFO(Service_CAM,
+             "USB camera {}: capture stopped ({} frames, {} black since the last report)", id,
+             frames_given, frames_black);
     JNIEnv* env = IDCache::GetEnvForThread();
     env->CallStaticVoidMethod(s_usb_camera_helper_class, s_usb_camera_stop);
     if (env->ExceptionCheck()) {
@@ -90,7 +107,35 @@ std::vector<u16> Interface::BlackFrame() const {
 }
 
 std::vector<u16> Interface::ReceiveFrame() {
+    std::vector<u16> out = ReceiveFrameImpl();
+    if (started) {
+        // A cheap fingerprint of the frame, to see in the log whether the picture changes
+        u32 hash = 2166136261u;
+        for (std::size_t i = 0; i < out.size(); i += 97) {
+            hash = (hash ^ out[i]) * 16777619u;
+        }
+        if (hash == last_hash) {
+            frames_same++;
+        }
+        last_hash = hash;
+        frames_given++;
+        const u64 now = NowMs();
+        if (now - last_report_ms >= 10000) {
+            LOG_INFO(Service_CAM,
+                     "USB camera {}: {} frames to the game in {} s ({}x{}), {} black, {} the same "
+                     "as the one before",
+                     id, frames_given, (now - last_report_ms) / 1000, resolution.width,
+                     resolution.height, frames_black, frames_same);
+            frames_given = frames_black = frames_same = 0;
+            last_report_ms = now;
+        }
+    }
+    return out;
+}
+
+std::vector<u16> Interface::ReceiveFrameImpl() {
     if (!started || resolution.width == 0 || resolution.height == 0) {
+        frames_black++;
         return BlackFrame();
     }
 
@@ -104,6 +149,7 @@ std::vector<u16> Interface::ReceiveFrame() {
         array = nullptr;
     }
     if (array == nullptr) {
+        frames_black++;
         return BlackFrame();
     }
     const jsize length = env->GetArrayLength(array);
