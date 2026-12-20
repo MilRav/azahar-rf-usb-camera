@@ -235,8 +235,9 @@ android {
             dimension = "version"
             versionNameSuffix = "-vanilla"
             // This is a personal fork: a package name of its own, so that it installs alongside
-            // Azahar (org.azahar_emu.azahar). Its name is in src/vanilla/res.
-            applicationId = "io.github.rfandango.azahar"
+            // Azahar (org.azahar_emu.azahar) and Azahar RF (io.github.rfandango.azahar). Its name
+            // is in src/vanilla/res.
+            applicationId = "io.github.rfandango.azahar.usbcamera"
         }
         register("googlePlay") {
             dimension = "version"
