@@ -22,6 +22,11 @@ enum class IntSetting(
     CAMERA_INNER_FLIP(SettingKeys.camera_inner_flip(), CitraSettings.SECTION_CAMERA, 0),
     CAMERA_OUTER_LEFT_FLIP(SettingKeys.camera_outer_left_flip(), CitraSettings.SECTION_CAMERA, 0),
     CAMERA_OUTER_RIGHT_FLIP(SettingKeys.camera_outer_right_flip(), CitraSettings.SECTION_CAMERA, 0),
+
+    // The USB camera (camera/UsbCameraHelper.kt), read by the frontend alone: the size to ask it
+    // for, as width * 10000 + height, and its frame rate; 0 for each lets it choose
+    USB_CAMERA_SIZE("usb_camera_size", CitraSettings.SECTION_CAMERA, 0),
+    USB_CAMERA_FPS("usb_camera_fps", CitraSettings.SECTION_CAMERA, 0),
     GRAPHICS_API(SettingKeys.graphics_api(), CitraSettings.SECTION_RENDERER, 2),
 
     // In quarters: 4 for the console's own resolution, 0 for one that goes by the screen

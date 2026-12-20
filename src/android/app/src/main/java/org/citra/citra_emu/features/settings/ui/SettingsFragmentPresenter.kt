@@ -835,6 +835,32 @@ class SettingsFragmentPresenter(
                     IntSetting.CAMERA_OUTER_RIGHT_FLIP.defaultValue
                 )
             )
+
+            add(HeaderSetting(R.string.usb_camera))
+            add(
+                SingleChoiceSetting(
+                    editingSettings,
+                    IntSetting.USB_CAMERA_SIZE,
+                    R.string.usb_camera_size,
+                    R.string.usb_camera_size_description,
+                    R.array.usbCameraSizeNames,
+                    R.array.usbCameraSizeValues,
+                    IntSetting.USB_CAMERA_SIZE.key,
+                    IntSetting.USB_CAMERA_SIZE.defaultValue
+                )
+            )
+            add(
+                SingleChoiceSetting(
+                    editingSettings,
+                    IntSetting.USB_CAMERA_FPS,
+                    R.string.usb_camera_fps,
+                    R.string.usb_camera_fps_description,
+                    R.array.usbCameraFpsNames,
+                    R.array.usbCameraFpsValues,
+                    IntSetting.USB_CAMERA_FPS.key,
+                    IntSetting.USB_CAMERA_FPS.defaultValue
+                )
+            )
         }
     }
 

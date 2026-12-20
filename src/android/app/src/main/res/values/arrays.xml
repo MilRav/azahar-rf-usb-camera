@@ -252,6 +252,46 @@
         <item>@string/reverse</item>
     </string-array>
 
+    <string-array name="usbCameraSizeNames">
+        <item>@string/auto</item>
+        <item>320×240</item>
+        <item>640×360</item>
+        <item>640×480</item>
+        <item>800×600</item>
+        <item>1280×720</item>
+        <item>1920×1080</item>
+    </string-array>
+
+    <integer-array name="usbCameraSizeValues">
+        <item>0</item>
+        <item>3200240</item>
+        <item>6400360</item>
+        <item>6400480</item>
+        <item>8000600</item>
+        <item>12800720</item>
+        <item>19201080</item>
+    </integer-array>
+
+    <string-array name="usbCameraFpsNames">
+        <item>@string/auto</item>
+        <item>10 FPS</item>
+        <item>15 FPS</item>
+        <item>20 FPS</item>
+        <item>24 FPS</item>
+        <item>30 FPS</item>
+        <item>60 FPS</item>
+    </string-array>
+
+    <integer-array name="usbCameraFpsValues">
+        <item>0</item>
+        <item>10</item>
+        <item>15</item>
+        <item>20</item>
+        <item>24</item>
+        <item>30</item>
+        <item>60</item>
+    </integer-array>
+
     <integer-array name="cameraFlipValues">
         <item>0</item>
         <item>1</item>

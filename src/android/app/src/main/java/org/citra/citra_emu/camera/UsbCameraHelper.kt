@@ -20,8 +20,11 @@ import com.serenegiant.usb.UVCCamera
 import com.serenegiant.usb.UVCParam
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
 import org.citra.citra_emu.CitraApplication
 import org.citra.citra_emu.NativeLibrary
+import org.citra.citra_emu.features.settings.model.CitraSettings
+import org.citra.citra_emu.features.settings.model.IntSetting
 import org.citra.citra_emu.utils.Log
 
 /**
@@ -297,9 +300,41 @@ object UsbCameraHelper {
         }
     }
 
-    // The size to ask the webcam for: the smallest one of at least 640x480 (the 3DS's biggest),
-    // MJPEG first where both kinds have it; or else the biggest it has
-    private fun pickSize(sizes: List<Size>): Size? {
+    // The size to ask the webcam for: the one chosen in the settings (USB_CAMERA_SIZE), or the
+    // nearest the webcam has; or with none chosen, the smallest one of at least 640x480 (the
+    // 3DS's biggest), MJPEG first where both kinds have it, or else the biggest it has
+    private fun pickSize(sizes: List<Size>, wanted: Int): Size? {
+        if (sizes.isEmpty()) {
+            return null
+        }
+        if (wanted > 0) {
+            val wantedWidth = wanted / 10000
+            val wantedHeight = wanted % 10000
+            val mjpegFirst = compareBy<Size> {
+                if (it.type ==
+                    UVCCamera.UVC_VS_FRAME_MJPEG
+                ) {
+                    0
+                } else {
+                    1
+                }
+            }
+            val exact = sizes.filter { it.width == wantedWidth && it.height == wantedHeight }
+            if (exact.isNotEmpty()) {
+                return exact.minWith(mjpegFirst)
+            }
+            val wantedArea = wantedWidth.toLong() * wantedHeight
+            val nearest = sizes.minWith(
+                compareBy<Size> { abs(it.width.toLong() * it.height - wantedArea) }
+                    .thenBy { abs(it.width * wantedHeight - it.height * wantedWidth) }
+                    .then(mjpegFirst)
+            )
+            showToast(
+                "The USB camera has no ${wantedWidth}x$wantedHeight: using " +
+                    "${nearest.width}x${nearest.height}"
+            )
+            return nearest
+        }
         val bigEnough = sizes.filter { it.width >= 640 && it.height >= 480 }
         if (bigEnough.isNotEmpty()) {
             return bigEnough.minWith(
@@ -308,6 +343,20 @@ object UsbCameraHelper {
             )
         }
         return sizes.maxByOrNull { it.width * it.height }
+    }
+
+    // The frame rate to ask for: the one chosen in the settings (USB_CAMERA_FPS), or the nearest
+    // the webcam has at that size; or with none chosen, the size's own
+    private fun pickFps(size: Size, wanted: Int): Int {
+        val rates = size.fpsList?.filter { it > 0 }.orEmpty()
+        if (wanted <= 0 || rates.isEmpty()) {
+            return size.fps
+        }
+        val nearest = rates.minBy { abs(it - wanted) }
+        if (nearest != wanted) {
+            showToast("The USB camera has no $wanted FPS at this size: using $nearest FPS")
+        }
+        return nearest
     }
 
     // Camera thread
@@ -328,9 +377,17 @@ object UsbCameraHelper {
 
             val sizes = uvcCamera.supportedSizeList
             Log.info("[UsbCamera] Supported sizes: $sizes")
-            val size = pickSize(sizes)
+            val settings = CitraSettings.activeSettings
+            val wantedSize = settings.get(IntSetting.USB_CAMERA_SIZE)
+            val wantedFps = settings.get(IntSetting.USB_CAMERA_FPS)
+            val size = pickSize(sizes, wantedSize)
             if (size != null) {
-                uvcCamera.setPreviewSize(size.width, size.height, size.type, size.fps)
+                val fps = pickFps(size, wantedFps)
+                Log.info(
+                    "[UsbCamera] Asking for ${size.width}x${size.height} at $fps FPS " +
+                        "(settings: size $wantedSize, $wantedFps FPS)"
+                )
+                uvcCamera.setPreviewSize(size.width, size.height, size.type, fps)
             }
             val previewSize = uvcCamera.previewSize
             val width = previewSize?.width ?: 640

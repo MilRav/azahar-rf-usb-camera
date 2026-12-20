@@ -913,6 +913,10 @@
     <string name="still_image">Still Image</string>
     <string name="device_camera">Device Camera</string>
     <string name="usb_camera">USB Camera (UVC)</string>
+    <string name="usb_camera_size">USB Camera Resolution</string>
+    <string name="usb_camera_size_description">The size of picture to ask the USB camera for. The 3DS cameras show at most 640×480, so bigger sizes only cost speed. Where the camera does not offer it, the nearest size it has is used.</string>
+    <string name="usb_camera_fps">USB Camera Frame Rate</string>
+    <string name="usb_camera_fps_description">How many pictures a second to ask the USB camera for. Games take at most 30. Where the camera does not offer it, the nearest rate it has is used.</string>
 
     <!-- Camera device names -->
     <string name="any_front_camera">Any Front Camera</string>
