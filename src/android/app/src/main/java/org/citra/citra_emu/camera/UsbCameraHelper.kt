@@ -41,12 +41,28 @@ object UsbCameraHelper {
     // How long a capture waits for the webcam to open, the permission dialog included
     private const val OPEN_TIMEOUT_MS = 60_000L
 
-    // How long the webcam stays open after its last user stops
-    private const val CLOSE_DELAY_MS = 3_000L
+    // How long the webcam stays open after its last user stops, while the game runs: a game
+    // can leave it unused for a while (Face Raiders, between the photo and the play), and the
+    // webcam, opened again, may give no more frames. It is closed when emulation stops
+    // (closeWhenUnused), and this is only for a game that leaves it be.
+    private const val CLOSE_DELAY_MS = 10 * 60_000L
+
+    // How long without a new frame counts as the webcam having stopped, for the log
+    private const val STALL_MS = 2_000L
 
     private val lock = Object()
     private var state = State.CLOSED
     private var users = 0
+
+    // Emulation stopped: close as soon as the last user stops (closeWhenUnused)
+    private var closeOnLastStop = false
+
+    // For the log: when the newest frame came, frames since the last report, and whether a
+    // stall was told
+    private var lastFrameAt = 0L
+    private var framesSinceReport = 0
+    private var lastReportAt = 0L
+    private var stallLogged = false
 
     // The newest frame: width and height (little-endian ints), then RGBA pixels, tightly packed
     private var latestFrame: ByteArray? = null
@@ -72,6 +88,7 @@ object UsbCameraHelper {
     fun start(): Boolean {
         synchronized(lock) {
             users++
+            closeOnLastStop = false
             if (state == State.CLOSED) {
                 state = State.OPENING
                 handler.post { openCamera() }
@@ -111,6 +128,7 @@ object UsbCameraHelper {
     @Keep
     @JvmStatic
     fun stop() {
+        val delay: Long
         synchronized(lock) {
             if (users == 0) {
                 return
@@ -119,9 +137,30 @@ object UsbCameraHelper {
             if (users > 0) {
                 return
             }
+            delay = if (closeOnLastStop) 0L else CLOSE_DELAY_MS
+            closeOnLastStop = false
         }
         handler.removeCallbacks(closeIfUnused)
-        handler.postDelayed(closeIfUnused, CLOSE_DELAY_MS)
+        handler.postDelayed(closeIfUnused, delay)
+    }
+
+    /**
+     * Emulation stopped: close the webcam now, or as soon as its last user stops (the cameras
+     * of the game are destroyed a moment after emulation stops).
+     */
+    @JvmStatic
+    fun closeWhenUnused() {
+        synchronized(lock) {
+            if (state == State.CLOSED) {
+                return
+            }
+            if (users > 0) {
+                closeOnLastStop = true
+                return
+            }
+        }
+        handler.removeCallbacks(closeIfUnused)
+        handler.post(closeIfUnused)
     }
 
     // Camera thread
@@ -134,6 +173,7 @@ object UsbCameraHelper {
             latestFrame = null
             lock.notifyAll()
         }
+        Log.info("[UsbCamera] Closing the USB camera")
         releaseCamera()
     }
 
@@ -146,6 +186,13 @@ object UsbCameraHelper {
     @JvmStatic
     fun frame(): ByteArray? {
         synchronized(lock) {
+            val now = System.currentTimeMillis()
+            if (latestFrame != null && now - lastFrameAt > STALL_MS && !stallLogged) {
+                stallLogged = true
+                Log.warning(
+                    "[UsbCamera] No new frame from the USB camera for ${now - lastFrameAt} ms"
+                )
+            }
             return latestFrame?.clone()
         }
     }
@@ -288,6 +335,13 @@ object UsbCameraHelper {
             imageReader.setOnImageAvailableListener({ r -> takeImage(r) }, handler)
 
             uvcCamera.setPreviewDisplay(imageReader.surface)
+            synchronized(lock) {
+                val now = System.currentTimeMillis()
+                lastFrameAt = now
+                lastReportAt = now
+                framesSinceReport = 0
+                stallLogged = false
+            }
             uvcCamera.startPreview()
             finishOpening(true)
         } catch (e: Throwable) {
@@ -329,6 +383,20 @@ object UsbCameraHelper {
                 for (y in 0 until height) {
                     src.position(y * rowStride)
                     src.get(dst, 8 + y * rowBytes, rowBytes)
+                }
+                val now = System.currentTimeMillis()
+                if (stallLogged) {
+                    stallLogged = false
+                    Log.info("[UsbCamera] Frames come again after ${now - lastFrameAt} ms")
+                }
+                lastFrameAt = now
+                framesSinceReport++
+                if (now - lastReportAt >= 30_000L) {
+                    Log.info(
+                        "[UsbCamera] $framesSinceReport frames in the last ${(now - lastReportAt) / 1000} s"
+                    )
+                    framesSinceReport = 0
+                    lastReportAt = now
                 }
             }
         }

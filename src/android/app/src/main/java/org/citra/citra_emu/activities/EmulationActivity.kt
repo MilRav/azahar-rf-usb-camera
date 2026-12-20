@@ -346,6 +346,7 @@ class EmulationActivity : AppCompatActivity() {
             CitraSettings.activeSettings.changeToGlobalContext()
             processGame = null
             NativeLibrary.stopEmulation()
+            org.citra.citra_emu.camera.UsbCameraHelper.closeWhenUnused()
         }
 
         super.onDestroy()

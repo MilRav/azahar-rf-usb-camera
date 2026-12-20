@@ -1889,6 +1889,7 @@ class EmulationFragment :
             state = State.STOPPED
             NativeLibrary.stopEmulation()
             EmulationActivity.processGame = null
+            org.citra.citra_emu.camera.UsbCameraHelper.closeWhenUnused()
         }
 
         // State changing methods
